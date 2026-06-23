@@ -1,0 +1,43 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1875rem 0.5rem;
+  border-radius: 0.375rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+// Tones are built from the live theme palette so they track light/dark.
+.badge[data-tone='brand'] {
+  background: color-mix(in srgb, var(--mat-sys-primary) 16%, transparent);
+  color: var(--mat-sys-primary);
+  border-color: color-mix(in srgb, var(--mat-sys-primary) 30%, transparent);
+}
+
+.badge[data-tone='accent'] {
+  background: color-mix(in srgb, var(--mat-sys-tertiary) 18%, transparent);
+  color: var(--mat-sys-tertiary);
+  border-color: color-mix(in srgb, var(--mat-sys-tertiary) 32%, transparent);
+}
+
+.badge[data-tone='warn'] {
+  background: color-mix(in srgb, #f59e0b 20%, transparent);
+  color: #b45309;
+  border-color: color-mix(in srgb, #f59e0b 38%, transparent);
+}
+
+:where(.dark) .badge[data-tone='warn'] {
+  color: #fbbf24;
+}
+
+.badge[data-tone='neutral'] {
+  background: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+  color: var(--mat-sys-on-surface-variant);
+  border-color: color-mix(in srgb, var(--mat-sys-on-surface) 14%, transparent);
+}

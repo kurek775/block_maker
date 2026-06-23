@@ -1,0 +1,38 @@
+@if (block(); as b) {
+  <bm-step-nav class="mb-8 block" [steps]="steps" [active]="3" (stepSelect)="goToStep(b.id, $event)" />
+
+  <h1 class="mb-2 text-2xl font-bold tracking-tight sm:text-3xl">Export</h1>
+  <p class="mb-6 max-w-lg text-neutral-600 dark:text-neutral-300">
+    Download your whole project as an Excel file — <strong>one sheet per block</strong>, with every
+    week's days, exercises, sets, intensities and a per-week tonnage summary.
+  </p>
+
+  <div
+    class="max-w-md rounded-2xl border border-black/10 bg-[var(--mat-sys-surface-container-low)] p-6 dark:border-white/10"
+  >
+    <div class="mb-5 flex items-center gap-4">
+      <span
+        class="grid h-12 w-12 flex-none place-items-center rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-sm"
+      >
+        <mat-icon>table_chart</mat-icon>
+      </span>
+      <div class="min-w-0">
+        <div class="font-semibold">{{ store.project().name }}.xlsx</div>
+        <div class="text-sm text-neutral-500 dark:text-neutral-400">
+          {{ store.blocks().length }} block(s) · one sheet each
+        </div>
+      </div>
+    </div>
+    <button mat-flat-button type="button" class="w-full" (click)="download()">
+      <mat-icon>download</mat-icon>
+      Download .xlsx
+    </button>
+  </div>
+
+  <button mat-button type="button" class="!mt-6 !-ml-2" (click)="back()">
+    <mat-icon>arrow_back</mat-icon>
+    Back to block
+  </button>
+} @else {
+  <p class="text-neutral-500">That block doesn't exist.</p>
+}

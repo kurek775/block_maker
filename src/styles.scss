@@ -1,0 +1,115 @@
+// Angular Material theming via `mat.theme()` — defines the `--mat-sys-*` CSS
+// variables that style both Material components and our own `@bm/ui` pieces.
+// Learn more: https://material.angular.dev/guide/theming
+@use '@angular/material' as mat;
+
+html {
+  height: 100%;
+
+  // "Iron & Energy" identity for a powerlifting tool:
+  //   primary  = orange  → energy / intensity / the working set
+  //   tertiary = green   → positive signals (PRs, completed load)
+  // Typography pairs Space Grotesk (athletic display + numerals) with the
+  // highly readable DM Sans for body/labels.
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$orange-palette,
+        tertiary: mat.$green-palette,
+      ),
+      typography: (
+        brand-family: 'Space Grotesk',
+        plain-family: 'DM Sans',
+        bold-weight: 700,
+        medium-weight: 500,
+        regular-weight: 400,
+      ),
+      density: 0,
+    )
+  );
+
+  // Brand tokens consumed by Tailwind arbitrary values + component styles.
+  // Kept in sync with the Material system palette above.
+  --bm-brand: var(--mat-sys-primary);
+  --bm-brand-strong: #c2410c; // orange-700 — for solid wordmark / emphasis
+  --bm-accent: var(--mat-sys-tertiary);
+  --bm-radius: 0.875rem;
+  --bm-ring: color-mix(in srgb, var(--mat-sys-primary) 55%, transparent);
+  --bm-border: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+  --bm-border-strong: color-mix(in srgb, var(--mat-sys-on-surface) 22%, transparent);
+}
+
+body {
+  // Default light. `ThemeService` toggles `.dark` on <html> to flip Material
+  // (via color-scheme) and Tailwind (via the `dark:` variant) together.
+  color-scheme: light;
+
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+
+  margin: 0;
+  height: 100%;
+
+  // Crisper type rendering for the UI face.
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+html.dark body {
+  color-scheme: dark;
+}
+
+// ── Global interaction & a11y polish ───────────────────────────────────────
+
+// A single, consistent, brand-tinted focus ring for keyboard users across
+// native controls and custom components.
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--bm-ring);
+  outline-offset: 2px;
+  border-radius: 0.375rem;
+}
+
+// Brand-tinted text selection.
+::selection {
+  background: color-mix(in srgb, var(--mat-sys-primary) 28%, transparent);
+}
+
+// Themed scrollbars that don't fight the dark mode.
+* {
+  scrollbar-color: var(--bm-border-strong) transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--bm-border-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--mat-sys-on-surface) 32%, transparent);
+  background-clip: padding-box;
+}
+
+// Tabular numerals everywhere numbers carry meaning (this app is numbers).
+input[type='number'],
+.tabular-nums,
+[class*='tabular'] {
+  font-variant-numeric: tabular-nums;
+}
+
+// Honour the user's motion preference.
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

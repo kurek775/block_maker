@@ -1,0 +1,60 @@
+@if (block(); as b) {
+  <button mat-button type="button" class="!mb-5 !-ml-2" (click)="backHome()">
+    <mat-icon>arrow_back</mat-icon>
+    Blocks
+  </button>
+
+  <bm-step-nav class="mb-8 block" [steps]="steps" [active]="0" (stepSelect)="goToStep(b.id, $event)" />
+
+  <h1 class="mb-1 text-2xl font-bold tracking-tight sm:text-3xl">Block setup</h1>
+  <p class="mb-6 text-sm text-neutral-500 dark:text-neutral-400">
+    Name the block and set its shape. You'll design Week 1 next.
+  </p>
+
+  <mat-form-field appearance="outline" class="w-full max-w-sm">
+    <mat-label>Block name</mat-label>
+    <mat-icon matPrefix class="!mr-1 opacity-60">label</mat-icon>
+    <input matInput [value]="b.name" (input)="store.setBlockName(b.id, $any($event.target).value)" />
+  </mat-form-field>
+
+  <div class="mt-2 grid gap-4 sm:grid-cols-2 sm:max-w-lg">
+    <div class="rounded-2xl border border-black/10 bg-[var(--mat-sys-surface-container-low)] p-5 dark:border-white/10">
+      <bm-number-stepper
+        label="Weeks in block"
+        [value]="b.weeks"
+        [min]="1"
+        [max]="52"
+        (valueChange)="store.setBlockWeeks(b.id, $event)"
+      />
+    </div>
+    <div class="rounded-2xl border border-black/10 bg-[var(--mat-sys-surface-container-low)] p-5 dark:border-white/10">
+      <bm-number-stepper
+        label="Training days / week"
+        [value]="b.trainingDays"
+        [min]="1"
+        [max]="7"
+        (valueChange)="store.setBlockDays(b.id, $event)"
+      />
+    </div>
+  </div>
+
+  <p class="mt-6 max-w-md text-sm text-neutral-500 dark:text-neutral-400">
+    Next you'll design <strong class="font-semibold text-orange-700 dark:text-orange-300">Week 1</strong>
+    across these {{ b.trainingDays }} days, then ramp it over the {{ b.weeks }} weeks.
+  </p>
+
+  <div class="mt-6">
+    <button mat-flat-button type="button" (click)="continue()">
+      Design Week 1
+      <mat-icon class="!ml-1">arrow_forward</mat-icon>
+    </button>
+  </div>
+} @else {
+  <div class="rounded-2xl border border-dashed border-black/15 p-8 text-center dark:border-white/15">
+    <p class="mb-3 text-neutral-500">That block doesn't exist.</p>
+    <button mat-stroked-button type="button" (click)="backHome()">
+      <mat-icon>arrow_back</mat-icon>
+      Back to blocks
+    </button>
+  </div>
+}

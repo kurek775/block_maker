@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/* Class-based dark mode: toggled by adding `.dark` on <html> (see ThemeService). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer components {
+  /* A small icon + value pill used for at-a-glance block/week metrics. */
+  .metric-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    padding: 0.25rem 0.5rem 0.25rem 0.4375rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--mat-sys-on-surface-variant);
+    background: color-mix(in srgb, var(--mat-sys-on-surface) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
+  }
+
+  /* Shrinks a Material icon to sit inside chips/labels. */
+  .chip-icon {
+    width: 0.875rem !important;
+    height: 0.875rem !important;
+    font-size: 0.875rem !important;
+    line-height: 0.875rem !important;
+    color: var(--mat-sys-primary);
+  }
+
+  /* Lightweight bare input used for the dense ramp / grid number fields,
+     consistent with the @bm/ui select + stepper look. */
+  .bm-input {
+    border-radius: 0.5rem;
+    border: 1px solid var(--bm-border-strong);
+    background: var(--mat-sys-surface-container-low);
+    color: var(--mat-sys-on-surface);
+    padding: 0.375rem 0.5rem;
+    font-variant-numeric: tabular-nums;
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+  .bm-input::placeholder {
+    color: var(--mat-sys-on-surface-variant);
+    opacity: 0.7;
+  }
+  .bm-input:hover {
+    border-color: color-mix(in srgb, var(--mat-sys-primary) 45%, transparent);
+  }
+  .bm-input:focus,
+  .bm-input:focus-visible {
+    border-color: var(--mat-sys-primary);
+  }
+}

@@ -1,0 +1,142 @@
+@if (block(); as b) {
+  <bm-step-nav class="mb-8 block" [steps]="steps" [active]="2" (stepSelect)="goToStep(b.id, $event)" />
+
+  <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ b.name }}</h1>
+    <div class="flex items-center gap-2">
+      <button mat-button type="button" (click)="toDesigner()">
+        <mat-icon>arrow_back</mat-icon>
+        Designer
+      </button>
+      <button mat-flat-button type="button" (click)="toExport()">
+        <mat-icon>download</mat-icon>
+        Export
+      </button>
+    </div>
+  </div>
+
+  <!-- Block summary, per lift -->
+  <div class="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <bm-stat label="Weeks" [value]="b.weeks" />
+    @for (lm of blockBreakdown(); track lm.lift) {
+      <bm-stat
+        [label]="lm.lift"
+        [value]="lm.totalSets + ' sets'"
+        [hint]="tons(lm.tonnage, lm.tonnageComplete) + ' kg'"
+      />
+    }
+  </div>
+
+  @for (days of weeks(); track wi; let wi = $index) {
+    <section class="mb-9">
+      <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 class="flex items-center gap-2 text-base font-semibold">
+          <span
+            class="grid h-7 w-7 place-items-center rounded-lg bg-orange-500/12 text-sm font-bold tabular-nums text-orange-700 dark:text-orange-300"
+          >
+            {{ wi + 1 }}
+          </span>
+          Week {{ wi + 1 }}
+        </h2>
+        <div class="flex flex-wrap gap-2">
+          @for (lm of weekBreakdown(days); track lm.lift) {
+            <span class="metric-chip !text-[0.7rem]">
+              <span class="font-semibold text-neutral-700 dark:text-neutral-200">{{ lm.lift }}</span>
+              {{ lm.totalSets }} sets · {{ tons(lm.tonnage, lm.tonnageComplete) }} kg
+            </span>
+          }
+        </div>
+      </div>
+
+      @for (day of days; track day.index) {
+        @let refs = dayRefs(day);
+        <div class="mb-4">
+          <h3 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+            {{ day.label || 'Day ' + day.index }}
+          </h3>
+          <div class="overflow-hidden rounded-xl border border-black/10 dark:border-white/10">
+            <table class="w-full text-sm">
+              <thead
+                class="bg-[var(--mat-sys-surface-container)] text-left text-xs uppercase tracking-wide text-neutral-500 dark:text-neutral-400"
+              >
+                <tr>
+                  <th class="px-3 py-2 font-semibold">Exercise</th>
+                  <th class="px-3 py-2 font-semibold">Sets</th>
+                  <th class="px-3 py-2 font-semibold">Reps</th>
+                  <th class="px-3 py-2 font-semibold">Intensity</th>
+                  <th class="w-10 px-3 py-2"></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (ex of day.exercises; track ex.id) {
+                  <tr class="border-t border-black/[0.06] transition-colors hover:bg-black/[0.02] dark:border-white/[0.06] dark:hover:bg-white/[0.03]">
+                    <td class="px-3 py-2">
+                      @if (ex.isTopSet) {
+                        <bm-badge tone="warn" class="mr-1.5 align-middle">Top</bm-badge>
+                      }
+                      <span class="align-middle font-medium">{{ displayName(ex) }}</span>
+                    </td>
+                    <td class="px-3 py-2">
+                      <input
+                        type="number"
+                        [value]="ex.sets.length"
+                        class="bm-input w-14 text-center"
+                        (change)="editSets(wi, day.index, ex.id, $any($event.target).valueAsNumber)"
+                      />
+                    </td>
+                    <td class="px-3 py-2">
+                      <input
+                        type="number"
+                        [value]="ex.sets[0]?.reps ?? 0"
+                        class="bm-input w-14 text-center"
+                        (change)="editReps(wi, day.index, ex.id, $any($event.target).valueAsNumber)"
+                      />
+                    </td>
+                    <td class="px-3 py-2">
+                      <span class="inline-flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          step="0.5"
+                          [value]="ex.sets[0]?.intensity?.value ?? 0"
+                          class="bm-input w-16 text-center"
+                          (change)="editIntensity(wi, day.index, ex.id, $any($event.target).valueAsNumber)"
+                        />
+                        @if (ex.sets[0]; as s) {
+                          <span class="text-xs text-neutral-400">{{ unit(s.intensity.mode) }}</span>
+                        }
+                        @if (loadKg(ex, refs); as kg) {
+                          <span class="rounded bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
+                            ≈{{ kg }}kg
+                          </span>
+                        }
+                      </span>
+                    </td>
+                    <td class="px-3 py-2 text-right">
+                      <button
+                        mat-icon-button
+                        type="button"
+                        aria-label="remove exercise"
+                        class="opacity-50 transition-opacity hover:!opacity-100"
+                        (click)="removeExercise(day.index, ex.id)"
+                      >
+                        <mat-icon>delete_outline</mat-icon>
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5" class="px-3 py-3 text-neutral-500 dark:text-neutral-400">
+                      No exercises on this day.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    </section>
+  }
+} @else {
+  <p class="text-neutral-500">That block doesn't exist.</p>
+}

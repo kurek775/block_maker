@@ -1,0 +1,101 @@
+{
+  "categories": [
+    {
+      "id": "quads",
+      "name": "Quads",
+      "exercises": [
+        "Leg Press",
+        "Hack Squat",
+        "Bulgarian Split Squat",
+        "Leg Extension",
+        "Walking Lunge",
+        "Goblet Squat",
+        "Belt Squat"
+      ]
+    },
+    {
+      "id": "hamstrings",
+      "name": "Hamstrings",
+      "exercises": [
+        "Romanian Deadlift",
+        "Lying Leg Curl",
+        "Seated Leg Curl",
+        "Good Morning",
+        "Glute-Ham Raise",
+        "Nordic Curl",
+        "Stiff-Leg Deadlift"
+      ]
+    },
+    {
+      "id": "glutes",
+      "name": "Glutes",
+      "exercises": ["Hip Thrust", "Glute Bridge", "Cable Pull-Through", "Back Extension", "Reverse Hyper"]
+    },
+    {
+      "id": "back",
+      "name": "Back",
+      "exercises": [
+        "Barbell Row",
+        "Pendlay Row",
+        "Lat Pulldown",
+        "Pull-Up",
+        "Chest-Supported Row",
+        "Seated Cable Row",
+        "T-Bar Row",
+        "Face Pull"
+      ]
+    },
+    {
+      "id": "chest",
+      "name": "Chest",
+      "exercises": [
+        "Incline Dumbbell Press",
+        "Dumbbell Bench Press",
+        "Cable Fly",
+        "Dip",
+        "Push-Up",
+        "Machine Chest Press"
+      ]
+    },
+    {
+      "id": "shoulders",
+      "name": "Shoulders",
+      "exercises": [
+        "Overhead Press",
+        "Dumbbell Shoulder Press",
+        "Lateral Raise",
+        "Rear Delt Fly",
+        "Arnold Press",
+        "Upright Row"
+      ]
+    },
+    {
+      "id": "triceps",
+      "name": "Triceps",
+      "exercises": [
+        "Triceps Pushdown",
+        "Overhead Triceps Extension",
+        "Skull Crusher",
+        "JM Press",
+        "Dip"
+      ]
+    },
+    {
+      "id": "biceps",
+      "name": "Biceps",
+      "exercises": ["Barbell Curl", "Dumbbell Curl", "Hammer Curl", "Preacher Curl", "Cable Curl"]
+    },
+    {
+      "id": "core",
+      "name": "Core",
+      "exercises": [
+        "Plank",
+        "Hanging Leg Raise",
+        "Cable Crunch",
+        "Ab Wheel",
+        "Pallof Press",
+        "Side Bend"
+      ]
+    }
+  ]
+}

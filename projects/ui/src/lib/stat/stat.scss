@@ -1,0 +1,53 @@
+.stat {
+  position: relative;
+  padding: 0.875rem 1rem 0.875rem 1.125rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--bm-border, color-mix(in srgb, currentColor 12%, transparent));
+  background: var(--mat-sys-surface-container-low, transparent);
+  overflow: hidden;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+// A short brand accent bar down the leading edge.
+.stat::before {
+  content: '';
+  position: absolute;
+  inset-block: 0.875rem;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--mat-sys-primary);
+}
+
+.stat:hover {
+  border-color: color-mix(in srgb, var(--mat-sys-primary) 40%, transparent);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
+}
+
+.value {
+  font-family: 'Space Grotesk', var(--mat-sys-brand-family, sans-serif);
+  font-size: 1.625rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.label {
+  margin-top: 0.125rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mat-sys-on-surface-variant, currentColor);
+}
+
+.hint {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--mat-sys-on-surface-variant, currentColor);
+}

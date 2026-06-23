@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(code C:\\\\Users\\\\Pavel Kurek\\\\Desktop\\\\projects\\\\block_maker *)",
+      "WebSearch"
+    ]
+  }
+}

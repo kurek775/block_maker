@@ -1,0 +1,67 @@
+.stepper {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--mat-sys-on-surface-variant, currentColor);
+}
+
+// Connected pill: [ − | value | + ] sharing one outer border.
+.controls {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--bm-border-strong, color-mix(in srgb, currentColor 22%, transparent));
+  border-radius: 0.625rem;
+  overflow: hidden;
+  background: var(--mat-sys-surface-container-low, transparent);
+}
+
+.value {
+  min-width: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border-inline: 1px solid var(--bm-border, color-mix(in srgb, currentColor 12%, transparent));
+}
+
+button {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--mat-sys-on-surface, currentColor);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+  user-select: none;
+}
+
+button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mat-sys-primary) 14%, transparent);
+  color: var(--mat-sys-primary);
+}
+
+button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--mat-sys-primary) 24%, transparent);
+}
+
+button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}

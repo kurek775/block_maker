@@ -1,0 +1,43 @@
+{
+  "lifts": [
+    {
+      "id": "squat",
+      "name": "Squat",
+      "variants": [
+        "Competition Squat",
+        "Paused Squat",
+        "Tempo Squat",
+        "High-Bar Squat",
+        "Front Squat",
+        "Box Squat",
+        "Pin Squat"
+      ]
+    },
+    {
+      "id": "bench",
+      "name": "Bench",
+      "variants": [
+        "Competition Bench",
+        "Paused Bench",
+        "Tempo Bench",
+        "Larsen Press",
+        "Close-Grip Bench",
+        "Spoto Press",
+        "Pin Press"
+      ]
+    },
+    {
+      "id": "deadlift",
+      "name": "Deadlift",
+      "variants": [
+        "Competition Deadlift",
+        "Paused Deadlift",
+        "Tempo Deadlift",
+        "Sumo Deadlift",
+        "Romanian Deadlift (RDL)",
+        "Deficit Deadlift",
+        "Block Pull"
+      ]
+    }
+  ]
+}

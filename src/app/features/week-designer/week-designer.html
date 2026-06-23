@@ -1,0 +1,66 @@
+@if (block(); as b) {
+  <bm-step-nav class="mb-8 block" [steps]="steps" [active]="1" (stepSelect)="goToStep(b.id, $event)" />
+
+  <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <div class="flex items-center gap-2">
+        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ b.name }}</h1>
+        <span class="rounded-md bg-orange-500/15 px-2 py-0.5 text-sm font-semibold text-orange-700 dark:text-orange-300">
+          Week 1
+        </span>
+      </div>
+      <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+        Design each day, then set each exercise's weekly ramp over {{ b.weeks }} weeks.
+      </p>
+    </div>
+    <div class="flex items-center gap-2">
+      <button mat-button type="button" (click)="toSetup()">
+        <mat-icon>arrow_back</mat-icon>
+        Setup
+      </button>
+      <button mat-flat-button type="button" (click)="toView()">
+        View block
+        <mat-icon class="!ml-1">arrow_forward</mat-icon>
+      </button>
+    </div>
+  </div>
+
+  <mat-tab-group>
+    @for (day of b.templateWeek; track day.index) {
+      <mat-tab label="{{ day.label || 'Day ' + day.index }}">
+        <div class="py-5">
+          @for (ex of day.exercises; track ex.id) {
+            <app-exercise-editor
+              [blockId]="b.id"
+              [weeks]="b.weeks"
+              [dayIndex]="day.index"
+              [exercise]="ex"
+            />
+          } @empty {
+            <div
+              class="mb-4 flex flex-col items-center gap-2 rounded-2xl border border-dashed border-black/15 px-6 py-10 text-center dark:border-white/15"
+            >
+              <mat-icon class="text-neutral-400">add_task</mat-icon>
+              <p class="text-sm text-neutral-500 dark:text-neutral-400">
+                No exercises on this day yet. Add a main lift or accessory below.
+              </p>
+            </div>
+          }
+
+          <div class="mt-2 flex flex-wrap gap-2">
+            <button mat-stroked-button type="button" (click)="store.addExercise(b.id, day.index, true)">
+              <mat-icon>add</mat-icon>
+              Main lift
+            </button>
+            <button mat-stroked-button type="button" (click)="store.addExercise(b.id, day.index, false)">
+              <mat-icon>add</mat-icon>
+              Accessory
+            </button>
+          </div>
+        </div>
+      </mat-tab>
+    }
+  </mat-tab-group>
+} @else {
+  <p class="text-neutral-500">That block doesn't exist.</p>
+}
