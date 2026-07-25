@@ -22,5 +22,17 @@ export const routes: Routes = [
     path: 'block/:id/export',
     loadComponent: () => import('./features/export-view/export-view').then((m) => m.ExportView),
   },
+  // Stripe redirects back here after Checkout. `data` is bound to the
+  // component's `outcome` input by withComponentInputBinding().
+  {
+    path: 'donate/thanks',
+    loadComponent: () => import('./features/donate/donate-result').then((m) => m.DonateResult),
+    data: { outcome: 'thanks' },
+  },
+  {
+    path: 'donate/cancel',
+    loadComponent: () => import('./features/donate/donate-result').then((m) => m.DonateResult),
+    data: { outcome: 'cancel' },
+  },
   { path: '**', redirectTo: '' },
 ];

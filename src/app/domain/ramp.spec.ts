@@ -1,5 +1,5 @@
 import { Block, Exercise, Intensity } from './models';
-import { expandBlock, generateWeek, resolveSets } from './ramp';
+import { expandBlock, generateWeek, linearRampValues, resolveIntensity, resolveSets } from './ramp';
 
 function intensity(mode: Intensity['mode'], value: number): Intensity {
   return { mode, value };
@@ -110,5 +110,46 @@ describe('expandBlock', () => {
     expect(weeks[0][0].exercises[0].sets[0].intensity.value).toBe(75);
     expect(weeks[1][0].exercises[0].sets[0].intensity.value).toBe(80);
     expect(weeks[3][0].exercises[0].sets).toHaveLength(1);
+  });
+});
+
+describe('linearRampValues', () => {
+  it('steps from the base once per week, rounded to one decimal', () => {
+    const values = linearRampValues(70, 2.5, 4, 'percent').map((v) => v.value);
+    expect(values).toEqual([70, 72.5, 75, 77.5]);
+  });
+
+  it('caps at the mode ceiling and flags which weeks were capped', () => {
+    const pct = linearRampValues(70, 20, 4, 'percent');
+    expect(pct.map((v) => v.value)).toEqual([70, 90, 100, 100]);
+    expect(pct.map((v) => v.capped)).toEqual([false, false, true, true]);
+
+    const rpe = linearRampValues(8, 1, 4, 'rpe');
+    expect(rpe.map((v) => v.value)).toEqual([8, 9, 10, 10]);
+  });
+
+  it('leaves kg (absolute) uncapped', () => {
+    const kg = linearRampValues(100, 25, 3, 'absolute');
+    expect(kg.map((v) => v.value)).toEqual([100, 125, 150]);
+    expect(kg.every((v) => !v.capped)).toBe(true);
+  });
+
+  it('is empty for a zero-week block', () => {
+    expect(linearRampValues(70, 2.5, 0, 'percent')).toEqual([]);
+  });
+});
+
+describe('resolveIntensity', () => {
+  it('prefers the week override, falling back to the template', () => {
+    expect(resolveIntensity(squat(), 0)?.value).toBe(75);
+    expect(resolveIntensity(squat(), 1)?.value).toBe(80);
+    // a week past the ramp inherits the template
+    expect(resolveIntensity(squat(), 9)?.value).toBe(75);
+  });
+
+  it('agrees with resolveSets on the first set', () => {
+    for (let w = 0; w < 4; w++) {
+      expect(resolveIntensity(squat(), w)).toEqual(resolveSets(squat(), w)[0].intensity);
+    }
   });
 });

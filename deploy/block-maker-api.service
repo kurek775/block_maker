@@ -1,0 +1,48 @@
+# Block Maker donation API.
+# Install:  sudo cp deploy/block-maker-api.service /etc/systemd/system/
+#           sudo systemctl daemon-reload
+#           sudo systemctl enable --now block-maker-api
+# Logs:     journalctl -u block-maker-api -f
+
+[Unit]
+Description=Block Maker donation API (Stripe)
+Documentation=https://github.com/kurek775/block_maker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=blockmaker
+Group=blockmaker
+WorkingDirectory=/srv/block-maker/server
+
+# Secrets live here, NOT in the repo. chown root:blockmaker, chmod 640.
+EnvironmentFile=/etc/block-maker/api.env
+
+ExecStart=/usr/bin/node dist/index.js
+Restart=on-failure
+RestartSec=2s
+
+# The service listens on loopback and needs nothing else from the system.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ReadOnlyPaths=/srv/block-maker
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=no
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=block-maker-api
+
+[Install]
+WantedBy=multi-user.target

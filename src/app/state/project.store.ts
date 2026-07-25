@@ -3,7 +3,6 @@ import {
   Block,
   Day,
   Exercise,
-  Intensity,
   IntensityMode,
   MainLift,
   Project,
@@ -11,18 +10,23 @@ import {
   SetPrescription,
   WeekOverride,
   clampIntensityValue,
+  exerciseMode,
 } from '../domain/models';
+import { BLOCK_WEEKS, REPS, SETS, TRAINING_DAYS, clampTo } from '../domain/limits';
+import { linearRampValues } from '../domain/ramp';
 import { LIFT_VARIANTS, accessoryCategory } from '../domain/catalog';
 
 const STORAGE_KEY = 'bm.project';
 const SAVE_DEBOUNCE_MS = 400;
 
+/** Starting prescription for a newly added exercise. */
+const DEFAULT_MAIN_SET: SetPrescription = { reps: 5, intensity: { mode: 'percent', value: 70 } };
+const DEFAULT_ACCESSORY_SET: SetPrescription = { reps: 10, intensity: { mode: 'rpe', value: 8 } };
+const DEFAULT_SET_COUNT = 3;
+const DEFAULT_BLOCK = { weeks: 4, trainingDays: 3 };
+
 function uid(): string {
   return crypto.randomUUID();
-}
-
-function clamp(v: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, Math.round(v)));
 }
 
 function makeDays(count: number): Day[] {
@@ -44,25 +48,38 @@ function emptyProject(): Project {
   return { id: uid(), name: 'My Training', blocks: [], schemaVersion: SCHEMA_VERSION };
 }
 
-function uniformSets(count: number, reps: number, intensity: Intensity): SetPrescription[] {
-  return Array.from({ length: count }, () => ({ reps, intensity: { ...intensity } }));
+function uniformSets(count: number, base: SetPrescription): SetPrescription[] {
+  return Array.from({ length: count }, () => ({
+    reps: base.reps,
+    intensity: { ...base.intensity },
+  }));
 }
 
 /** Resize a uniform set list, preserving reps/intensity of the first set. */
 function resizeUniform(sets: SetPrescription[], count: number): SetPrescription[] {
-  const base = sets[0] ?? { reps: 5, intensity: { mode: 'percent' as IntensityMode, value: 70 } };
-  return uniformSets(count, base.reps, base.intensity);
+  return uniformSets(count, sets[0] ?? DEFAULT_MAIN_SET);
 }
 
-/** Grow a ramp array (filling with empty overrides) so index `i` is writable. */
-function padRamp(ramp: WeekOverride[], i: number): WeekOverride[] {
-  const out = ramp.slice();
-  while (out.length <= i) out.push({});
-  return out;
-}
-
-function round1(n: number): number {
-  return Math.round(n * 10) / 10;
+function newExercise(isMain: boolean): Exercise {
+  if (isMain) {
+    return {
+      id: uid(),
+      name: LIFT_VARIANTS['Squat'][0], // "Competition Squat"
+      isMain: true,
+      lift: 'Squat',
+      sets: uniformSets(DEFAULT_SET_COUNT, DEFAULT_MAIN_SET),
+      ramp: [],
+    };
+  }
+  const cat = accessoryCategory(''); // first category
+  return {
+    id: uid(),
+    name: cat.exercises[0],
+    isMain: false,
+    category: cat.name,
+    sets: uniformSets(DEFAULT_SET_COUNT, DEFAULT_ACCESSORY_SET),
+    ramp: [],
+  };
 }
 
 /**
@@ -98,9 +115,8 @@ export class ProjectStore {
     const block: Block = {
       id,
       name: `Block ${this.project().blocks.length + 1}`,
-      weeks: 4,
-      trainingDays: 3,
-      templateWeek: makeDays(3),
+      ...DEFAULT_BLOCK,
+      templateWeek: makeDays(DEFAULT_BLOCK.trainingDays),
     };
     this.project.update((p) => ({ ...p, blocks: [...p.blocks, block] }));
     return id;
@@ -118,13 +134,13 @@ export class ProjectStore {
   }
 
   setBlockWeeks(id: string, weeks: number): void {
-    this.updateBlock(id, { weeks: clamp(weeks, 1, 52) });
+    this.updateBlock(id, { weeks: clampTo(BLOCK_WEEKS, weeks) });
   }
 
   setBlockDays(id: string, days: number): void {
     const block = this.block(id);
     if (!block) return;
-    const trainingDays = clamp(days, 1, 7);
+    const trainingDays = clampTo(TRAINING_DAYS, days);
     this.updateBlock(id, {
       trainingDays,
       templateWeek: resizeDays(block.templateWeek, trainingDays),
@@ -138,39 +154,8 @@ export class ProjectStore {
   // --- exercise mutations (operate on the Week-1 template) ---
 
   addExercise(blockId: string, dayIndex: number, isMain: boolean): void {
-    const ex: Exercise = isMain
-      ? {
-          id: uid(),
-          name: LIFT_VARIANTS['Squat'][0], // "Competition Squat"
-          isMain: true,
-          lift: 'Squat',
-          sets: uniformSets(3, 5, { mode: 'percent', value: 70 }),
-          ramp: [],
-        }
-      : (() => {
-          const cat = accessoryCategory(''); // first category
-          return {
-            id: uid(),
-            name: cat.exercises[0],
-            isMain: false,
-            category: cat.name,
-            sets: uniformSets(3, 10, { mode: 'rpe', value: 8 }),
-            ramp: [],
-          };
-        })();
-    this.project.update((p) => ({
-      ...p,
-      blocks: p.blocks.map((b) =>
-        b.id !== blockId
-          ? b
-          : {
-              ...b,
-              templateWeek: b.templateWeek.map((d) =>
-                d.index !== dayIndex ? d : { ...d, exercises: [...d.exercises, ex] },
-              ),
-            },
-      ),
-    }));
+    const ex = newExercise(isMain);
+    this.mutateDay(blockId, dayIndex, (d) => ({ ...d, exercises: [...d.exercises, ex] }));
   }
 
   removeExercise(blockId: string, dayIndex: number, exId: string): void {
@@ -242,12 +227,12 @@ export class ProjectStore {
   }
 
   setExerciseSetsCount(blockId: string, dayIndex: number, exId: string, count: number): void {
-    const n = clamp(count, 1, 20);
+    const n = clampTo(SETS, count);
     this.mutateExercise(blockId, dayIndex, exId, (ex) => ({ ...ex, sets: resizeUniform(ex.sets, n) }));
   }
 
   setExerciseReps(blockId: string, dayIndex: number, exId: string, reps: number): void {
-    const r = clamp(reps, 1, 100);
+    const r = clampTo(REPS, reps);
     this.mutateExercise(blockId, dayIndex, exId, (ex) => ({
       ...ex,
       sets: ex.sets.map((s) => ({ ...s, reps: r })),
@@ -291,36 +276,21 @@ export class ProjectStore {
     weekIndex: number,
     value: number | null,
   ): void {
-    this.mutateExercise(blockId, dayIndex, exId, (ex) => {
-      const mode = ex.sets[0]?.intensity.mode ?? 'percent';
-      const ramp = padRamp(ex.ramp, weekIndex);
-      const current = ramp[weekIndex];
-      ramp[weekIndex] =
-        value == null
-          ? { ...current, intensity: undefined }
-          : { ...current, intensity: { mode, value: clampIntensityValue(mode, value) } };
-      return { ...ex, ramp };
+    this.mutateRampWeek(blockId, dayIndex, exId, weekIndex, (ex) => {
+      if (value == null) return { intensity: undefined };
+      const mode = exerciseMode(ex);
+      return { intensity: { mode, value: clampIntensityValue(mode, value) } };
     });
   }
 
   /** Override reps for a given week (week 0 edits the template instead). */
   setRampReps(blockId: string, dayIndex: number, exId: string, weekIndex: number, reps: number): void {
-    const r = clamp(reps, 1, 100);
-    this.mutateExercise(blockId, dayIndex, exId, (ex) => {
-      const ramp = padRamp(ex.ramp, weekIndex);
-      ramp[weekIndex] = { ...ramp[weekIndex], reps: r };
-      return { ...ex, ramp };
-    });
+    this.mutateRampWeek(blockId, dayIndex, exId, weekIndex, () => ({ reps: clampTo(REPS, reps) }));
   }
 
   /** Override the set count for a given week (week 0 edits the template instead). */
   setRampSets(blockId: string, dayIndex: number, exId: string, weekIndex: number, count: number): void {
-    const n = clamp(count, 1, 20);
-    this.mutateExercise(blockId, dayIndex, exId, (ex) => {
-      const ramp = padRamp(ex.ramp, weekIndex);
-      ramp[weekIndex] = { ...ramp[weekIndex], sets: n };
-      return { ...ex, ramp };
-    });
+    this.mutateRampWeek(blockId, dayIndex, exId, weekIndex, () => ({ sets: clampTo(SETS, count) }));
   }
 
   /** Fill weeks 2..X with a linear step from the template intensity. */
@@ -328,14 +298,51 @@ export class ProjectStore {
     const block = this.block(blockId);
     if (!block) return;
     this.mutateExercise(blockId, dayIndex, exId, (ex) => {
-      const mode = ex.sets[0]?.intensity.mode ?? 'percent';
+      const mode = exerciseMode(ex);
       const base = ex.sets[0]?.intensity.value ?? 0;
-      const ramp: WeekOverride[] = [{}];
-      for (let w = 1; w < block.weeks; w++) {
-        // Cap per mode: RPE never exceeds 10, percentages never exceed 100%.
-        const value = clampIntensityValue(mode, round1(base + step * w));
-        ramp[w] = { intensity: { mode, value } };
-      }
+      // Week 1 stays the template; later weeks get the (rounded, capped) step.
+      const ramp: WeekOverride[] = linearRampValues(base, step, block.weeks, mode).map(
+        ({ value }, w) => (w === 0 ? {} : { intensity: { mode, value } }),
+      );
+      return { ...ex, ramp };
+    });
+  }
+
+  // --- week-indexed edits (the one place "week 0 == the template" is decided) ---
+
+  setWeekIntensity(
+    blockId: string,
+    dayIndex: number,
+    exId: string,
+    weekIndex: number,
+    value: number,
+  ): void {
+    if (weekIndex === 0) this.setExerciseIntensityValue(blockId, dayIndex, exId, value);
+    else this.setRampIntensityValue(blockId, dayIndex, exId, weekIndex, value);
+  }
+
+  setWeekSets(blockId: string, dayIndex: number, exId: string, weekIndex: number, count: number): void {
+    if (weekIndex === 0) this.setExerciseSetsCount(blockId, dayIndex, exId, count);
+    else this.setRampSets(blockId, dayIndex, exId, weekIndex, count);
+  }
+
+  setWeekReps(blockId: string, dayIndex: number, exId: string, weekIndex: number, reps: number): void {
+    if (weekIndex === 0) this.setExerciseReps(blockId, dayIndex, exId, reps);
+    else this.setRampReps(blockId, dayIndex, exId, weekIndex, reps);
+  }
+
+  /** Merge a patch into one week's override, growing the ramp array as needed. */
+  private mutateRampWeek(
+    blockId: string,
+    dayIndex: number,
+    exId: string,
+    weekIndex: number,
+    patch: (ex: Exercise) => Partial<WeekOverride>,
+  ): void {
+    this.mutateExercise(blockId, dayIndex, exId, (ex) => {
+      const ramp = ex.ramp.slice();
+      while (ramp.length <= weekIndex) ramp.push({});
+      ramp[weekIndex] = { ...ramp[weekIndex], ...patch(ex) };
       return { ...ex, ramp };
     });
   }

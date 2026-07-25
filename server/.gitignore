@@ -1,0 +1,5 @@
+
+# Server secrets — never commit
+server/.env
+server/dist/
+server/node_modules/

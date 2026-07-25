@@ -1,5 +1,5 @@
 @if (block(); as b) {
-  <bm-step-nav class="mb-8 block" [steps]="steps" [active]="2" (stepSelect)="goToStep(b.id, $event)" />
+  <bm-step-nav class="mb-8 block" [steps]="steps" [active]="2" (stepSelect)="goToStep($event)" />
 
   <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
     <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ b.name }}</h1>
@@ -18,41 +18,36 @@
   <!-- Block summary, per lift -->
   <div class="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
     <bm-stat label="Weeks" [value]="b.weeks" />
-    @for (lm of blockBreakdown(); track lm.lift) {
-      <bm-stat
-        [label]="lm.lift"
-        [value]="lm.totalSets + ' sets'"
-        [hint]="tons(lm.tonnage, lm.tonnageComplete) + ' kg'"
-      />
+    @for (s of blockStats(); track s.label) {
+      <bm-stat [label]="s.label" [value]="s.value" [hint]="s.hint" />
     }
   </div>
 
-  @for (days of weeks(); track wi; let wi = $index) {
+  @for (week of weekViews(); track week.index) {
     <section class="mb-9">
       <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 class="flex items-center gap-2 text-base font-semibold">
           <span
             class="grid h-7 w-7 place-items-center rounded-lg bg-orange-500/12 text-sm font-bold tabular-nums text-orange-700 dark:text-orange-300"
           >
-            {{ wi + 1 }}
+            {{ week.index + 1 }}
           </span>
-          Week {{ wi + 1 }}
+          Week {{ week.index + 1 }}
         </h2>
         <div class="flex flex-wrap gap-2">
-          @for (lm of weekBreakdown(days); track lm.lift) {
+          @for (chip of week.chips; track chip.lift) {
             <span class="metric-chip !text-[0.7rem]">
-              <span class="font-semibold text-neutral-700 dark:text-neutral-200">{{ lm.lift }}</span>
-              {{ lm.totalSets }} sets · {{ tons(lm.tonnage, lm.tonnageComplete) }} kg
+              <span class="font-semibold text-neutral-700 dark:text-neutral-200">{{ chip.lift }}</span>
+              {{ chip.totalSets }} sets · {{ chip.tons }} kg
             </span>
           }
         </div>
       </div>
 
-      @for (day of days; track day.index) {
-        @let refs = dayRefs(day);
+      @for (day of week.days; track day.index) {
         <div class="mb-4">
           <h3 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-            {{ day.label || 'Day ' + day.index }}
+            {{ day.label }}
           </h3>
           <div class="overflow-hidden rounded-xl border border-black/10 dark:border-white/10">
             <table class="w-full text-sm">
@@ -68,28 +63,32 @@
                 </tr>
               </thead>
               <tbody>
-                @for (ex of day.exercises; track ex.id) {
+                @for (row of day.rows; track row.id) {
                   <tr class="border-t border-black/[0.06] transition-colors hover:bg-black/[0.02] dark:border-white/[0.06] dark:hover:bg-white/[0.03]">
                     <td class="px-3 py-2">
-                      @if (ex.isTopSet) {
+                      @if (row.isTopSet) {
                         <bm-badge tone="warn" class="mr-1.5 align-middle">Top</bm-badge>
                       }
-                      <span class="align-middle font-medium">{{ displayName(ex) }}</span>
+                      <span class="align-middle font-medium">{{ row.name }}</span>
                     </td>
                     <td class="px-3 py-2">
                       <input
                         type="number"
-                        [value]="ex.sets.length"
+                        [min]="setsRange.min"
+                        [max]="setsRange.max"
+                        [value]="row.sets"
                         class="bm-input w-14 text-center"
-                        (change)="editSets(wi, day.index, ex.id, $any($event.target).valueAsNumber)"
+                        (change)="editSets(week.index, day.index, row.id, $any($event.target).valueAsNumber)"
                       />
                     </td>
                     <td class="px-3 py-2">
                       <input
                         type="number"
-                        [value]="ex.sets[0]?.reps ?? 0"
+                        [min]="repsRange.min"
+                        [max]="repsRange.max"
+                        [value]="row.reps"
                         class="bm-input w-14 text-center"
-                        (change)="editReps(wi, day.index, ex.id, $any($event.target).valueAsNumber)"
+                        (change)="editReps(week.index, day.index, row.id, $any($event.target).valueAsNumber)"
                       />
                     </td>
                     <td class="px-3 py-2">
@@ -97,17 +96,14 @@
                         <input
                           type="number"
                           step="0.5"
-                          [value]="ex.sets[0]?.intensity?.value ?? 0"
+                          min="0"
+                          [value]="row.value"
                           class="bm-input w-16 text-center"
-                          (change)="editIntensity(wi, day.index, ex.id, $any($event.target).valueAsNumber)"
+                          (change)="editIntensity(week.index, day.index, row.id, $any($event.target).valueAsNumber)"
                         />
-                        @if (ex.sets[0]; as s) {
-                          <span class="text-xs text-neutral-400">{{ unit(s.intensity.mode) }}</span>
-                        }
-                        @if (loadKg(ex, refs); as kg) {
-                          <span class="rounded bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
-                            ≈{{ kg }}kg
-                          </span>
+                        <span class="text-xs text-neutral-400">{{ row.unit }}</span>
+                        @if (row.kg !== null) {
+                          <span class="load-chip text-xs">≈{{ row.kg }}kg</span>
                         }
                       </span>
                     </td>
@@ -117,7 +113,7 @@
                         type="button"
                         aria-label="remove exercise"
                         class="opacity-50 transition-opacity hover:!opacity-100"
-                        (click)="removeExercise(day.index, ex.id)"
+                        (click)="removeExercise(day.index, row.id)"
                       >
                         <mat-icon>delete_outline</mat-icon>
                       </button>

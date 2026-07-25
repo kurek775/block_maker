@@ -1,5 +1,5 @@
 @if (block(); as b) {
-  <bm-step-nav class="mb-8 block" [steps]="steps" [active]="3" (stepSelect)="goToStep(b.id, $event)" />
+  <bm-step-nav class="mb-8 block" [steps]="steps" [active]="3" (stepSelect)="goToStep($event)" />
 
   <h1 class="mb-2 text-2xl font-bold tracking-tight sm:text-3xl">Export</h1>
   <p class="mb-6 max-w-lg text-neutral-600 dark:text-neutral-300">
@@ -7,9 +7,7 @@
     week's days, exercises, sets, intensities and a per-week tonnage summary.
   </p>
 
-  <div
-    class="max-w-md rounded-2xl border border-black/10 bg-[var(--mat-sys-surface-container-low)] p-6 dark:border-white/10"
-  >
+  <div class="bm-card max-w-md p-6">
     <div class="mb-5 flex items-center gap-4">
       <span
         class="grid h-12 w-12 flex-none place-items-center rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-sm"
@@ -28,6 +26,8 @@
       Download .xlsx
     </button>
   </div>
+
+  <app-donate-panel />
 
   <button mat-button type="button" class="!mt-6 !-ml-2" (click)="back()">
     <mat-icon>arrow_back</mat-icon>

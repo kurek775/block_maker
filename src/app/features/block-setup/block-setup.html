@@ -4,7 +4,7 @@
     Blocks
   </button>
 
-  <bm-step-nav class="mb-8 block" [steps]="steps" [active]="0" (stepSelect)="goToStep(b.id, $event)" />
+  <bm-step-nav class="mb-8 block" [steps]="steps" [active]="0" (stepSelect)="goToStep($event)" />
 
   <h1 class="mb-1 text-2xl font-bold tracking-tight sm:text-3xl">Block setup</h1>
   <p class="mb-6 text-sm text-neutral-500 dark:text-neutral-400">
@@ -18,21 +18,21 @@
   </mat-form-field>
 
   <div class="mt-2 grid gap-4 sm:grid-cols-2 sm:max-w-lg">
-    <div class="rounded-2xl border border-black/10 bg-[var(--mat-sys-surface-container-low)] p-5 dark:border-white/10">
+    <div class="bm-card p-5">
       <bm-number-stepper
         label="Weeks in block"
         [value]="b.weeks"
-        [min]="1"
-        [max]="52"
+        [min]="weeksRange.min"
+        [max]="weeksRange.max"
         (valueChange)="store.setBlockWeeks(b.id, $event)"
       />
     </div>
-    <div class="rounded-2xl border border-black/10 bg-[var(--mat-sys-surface-container-low)] p-5 dark:border-white/10">
+    <div class="bm-card p-5">
       <bm-number-stepper
         label="Training days / week"
         [value]="b.trainingDays"
-        [min]="1"
-        [max]="7"
+        [min]="daysRange.min"
+        [max]="daysRange.max"
         (valueChange)="store.setBlockDays(b.id, $event)"
       />
     </div>
@@ -50,7 +50,7 @@
     </button>
   </div>
 } @else {
-  <div class="rounded-2xl border border-dashed border-black/15 p-8 text-center dark:border-white/15">
+  <div class="bm-empty p-8">
     <p class="mb-3 text-neutral-500">That block doesn't exist.</p>
     <button mat-stroked-button type="button" (click)="backHome()">
       <mat-icon>arrow_back</mat-icon>

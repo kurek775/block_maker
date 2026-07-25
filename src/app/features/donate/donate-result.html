@@ -1,0 +1,28 @@
+<div class="bm-card mx-auto max-w-md p-8 text-center">
+  @if (paid()) {
+    <span
+      class="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-[color-mix(in_srgb,var(--mat-sys-tertiary)_16%,transparent)] text-[var(--mat-sys-tertiary)]"
+    >
+      <mat-icon>favorite</mat-icon>
+    </span>
+    <h1 class="mb-2 text-2xl font-bold tracking-tight">Thank you</h1>
+    <p class="mb-6 text-neutral-600 dark:text-neutral-300">
+      Your contribution genuinely helps. Stripe has emailed you a receipt.
+    </p>
+  } @else {
+    <span
+      class="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-black/5 text-neutral-500 dark:bg-white/10 dark:text-neutral-400"
+    >
+      <mat-icon>do_not_disturb_on</mat-icon>
+    </span>
+    <h1 class="mb-2 text-2xl font-bold tracking-tight">Payment cancelled</h1>
+    <p class="mb-6 text-neutral-600 dark:text-neutral-300">
+      Nothing was charged. Everything in Block Maker keeps working exactly as before.
+    </p>
+  }
+
+  <a mat-flat-button routerLink="/">
+    <mat-icon>arrow_back</mat-icon>
+    Back to blocks
+  </a>
+</div>

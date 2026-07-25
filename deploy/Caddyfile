@@ -1,0 +1,43 @@
+# Block Maker — Caddy config. Automatic Let's Encrypt TLS.
+# Install at /etc/caddy/Caddyfile, then: sudo systemctl reload caddy
+#
+# Replace blockmaker.example.com with your domain (DNS A/AAAA must point here
+# BEFORE reloading, or the certificate request will fail).
+
+blockmaker.example.com {
+	encode zstd gzip
+
+	# ── API ────────────────────────────────────────────────────────────────
+	# MUST come before the static file handler, otherwise the SPA fallback
+	# swallows /api/stripe/webhook and hands Stripe an HTML page (Stripe then
+	# records a delivery failure and eventually disables the endpoint).
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	# ── Static Angular bundle ──────────────────────────────────────────────
+	handle {
+		root * /var/www/block-maker/current/browser
+
+		# Hashed filenames (main-2QGSYUUW.js) are content-addressed, so they can
+		# be cached forever.
+		@immutable path *.js *.css *.woff2 *.ico *.png *.svg
+		header @immutable Cache-Control "public, max-age=31536000, immutable"
+
+		# index.html must NEVER be cached: a stale copy references chunk hashes
+		# that no longer exist after a deploy, which shows up as "failed to load
+		# chunk" errors in the browser.
+		header /index.html Cache-Control "no-store, must-revalidate"
+
+		header {
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+			Referrer-Policy strict-origin-when-cross-origin
+			-Server
+		}
+
+		# SPA routing: unknown paths are Angular routes, not 404s.
+		try_files {path} /index.html
+		file_server
+	}
+}

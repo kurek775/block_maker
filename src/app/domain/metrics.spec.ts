@@ -1,6 +1,6 @@
 import { Block, Intensity, SetPrescription } from './models';
-import { blockMetrics, liftBreakdown, weekMetrics } from './metrics';
-import { GeneratedDay } from './ramp';
+import { blockMetrics, blockTotalSets, liftBreakdown, mergeBreakdowns, weekMetrics } from './metrics';
+import { GeneratedDay, expandBlock } from './ramp';
 
 function set(reps: number, mode: Intensity['mode'], value: number): SetPrescription {
   return { reps, intensity: { mode, value } };
@@ -95,5 +95,48 @@ describe('blockMetrics', () => {
     expect(m.totalSets).toBe(9);
     expect(m.tonnage).toBeCloseTo(wk(75) + wk(80) + wk(85));
     expect(m.tonnageComplete).toBe(true);
+  });
+});
+
+describe('blockTotalSets', () => {
+  it('matches blockMetrics.totalSets without materializing the block', () => {
+    const b = rampingBlock();
+    expect(blockTotalSets(b)).toBe(blockMetrics(b).totalSets);
+  });
+
+  it('honours per-week set overrides', () => {
+    const b = rampingBlock();
+    b.templateWeek[0].exercises[0].ramp[2] = { sets: 1 };
+    expect(blockTotalSets(b)).toBe(3 + 3 + 1);
+    expect(blockTotalSets(b)).toBe(blockMetrics(b).totalSets);
+  });
+
+  it('counts nothing for an exercise with no sets', () => {
+    const b = rampingBlock();
+    b.templateWeek[0].exercises[0].sets = [];
+    expect(blockTotalSets(b)).toBe(0);
+    expect(blockTotalSets(b)).toBe(blockMetrics(b).totalSets);
+  });
+});
+
+describe('mergeBreakdowns', () => {
+  it('sums per-week breakdowns into the same totals as one combined walk', () => {
+    const weeks = expandBlock(rampingBlock());
+    const merged = mergeBreakdowns(weeks.map(liftBreakdown));
+    const combined = liftBreakdown(weeks.flat());
+
+    expect(merged.map((m) => m.lift)).toEqual(combined.map((m) => m.lift));
+    merged.forEach((m, i) => {
+      expect(m.totalSets).toBe(combined[i].totalSets);
+      expect(m.tonnage).toBeCloseTo(combined[i].tonnage);
+      expect(m.tonnageComplete).toBe(combined[i].tonnageComplete);
+    });
+  });
+
+  it('propagates incompleteness from any week', () => {
+    const b = rampingBlock();
+    b.templateWeek[0].exercises[0].oneRepMax = undefined; // % with no 1RM
+    const merged = mergeBreakdowns(expandBlock(b).map(liftBreakdown));
+    expect(merged[0].tonnageComplete).toBe(false);
   });
 });

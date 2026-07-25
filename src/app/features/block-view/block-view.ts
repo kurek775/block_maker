@@ -1,102 +1,131 @@
-import { Component, computed, inject, input } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, computed } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Badge, Stat, StepNav } from 'ui';
-import { ProjectStore } from '../../state/project.store';
-import { GeneratedDay, GeneratedExercise, expandBlock } from '../../domain/ramp';
-import { LiftMetrics, liftBreakdown } from '../../domain/metrics';
-import { DayRefs, computeDayRefs, resolveLoadKg } from '../../domain/load';
-import { IntensityMode, SetPrescription, exerciseDisplayName } from '../../domain/models';
-import { BLOCK_STEPS, BLOCK_STEP_PATHS } from '../block-steps';
+import { expandBlock } from '../../domain/ramp';
+import { LiftMetrics, liftBreakdown, mergeBreakdowns } from '../../domain/metrics';
+import { computeDayRefs, firstSetLoadKg } from '../../domain/load';
+import { INTENSITY_MODES, exerciseDisplayName } from '../../domain/models';
+import { REPS, SETS } from '../../domain/limits';
+import { BlockPage } from '../block-page';
+import { BlockStep } from '../block-steps';
+
+/** One editable exercise row, fully resolved for display. */
+interface RowView {
+  id: string;
+  name: string;
+  isTopSet: boolean;
+  sets: number;
+  reps: number;
+  value: number;
+  unit: string;
+  kg: number | null;
+}
+
+interface DayView {
+  index: number;
+  label: string;
+  rows: RowView[];
+}
+
+interface ChipView {
+  lift: string;
+  totalSets: number;
+  tons: string;
+}
+
+interface WeekView {
+  index: number; // 0-based
+  chips: ChipView[];
+  days: DayView[];
+}
+
+function tons(value: number, complete: boolean): string {
+  return complete ? Math.round(value).toLocaleString() : '—';
+}
 
 @Component({
   selector: 'app-block-view',
   imports: [MatButtonModule, MatIconModule, Badge, Stat, StepNav],
   templateUrl: './block-view.html',
 })
-export class BlockView {
-  readonly id = input.required<string>();
+export class BlockView extends BlockPage {
+  protected readonly setsRange = SETS;
+  protected readonly repsRange = REPS;
 
-  protected readonly store = inject(ProjectStore);
-  private readonly router = inject(Router);
-
-  protected readonly steps = BLOCK_STEPS;
-  protected readonly block = computed(() => this.store.block(this.id()));
-  protected readonly weeks = computed<GeneratedDay[][]>(() => {
+  /**
+   * The whole table, resolved once per change to the block. Everything the
+   * template needs is a plain property read — no work per change-detection pass.
+   */
+  protected readonly weekViews = computed<WeekView[]>(() => {
     const b = this.block();
-    return b ? expandBlock(b) : [];
+    if (!b) return [];
+    return expandBlock(b).map((days, index) => ({
+      index,
+      chips: liftBreakdown(days).map((lm) => ({
+        lift: lm.lift,
+        totalSets: lm.totalSets,
+        tons: tons(lm.tonnage, lm.tonnageComplete),
+      })),
+      days: days.map((day) => {
+        const refs = computeDayRefs(day);
+        return {
+          index: day.index,
+          label: day.label || `Day ${day.index}`,
+          rows: day.exercises.map((ex) => {
+            const first = ex.sets[0];
+            return {
+              id: ex.id,
+              name: exerciseDisplayName(ex),
+              isTopSet: !!ex.isTopSet,
+              sets: ex.sets.length,
+              reps: first?.reps ?? 0,
+              value: first?.intensity.value ?? 0,
+              unit: first ? INTENSITY_MODES[first.intensity.mode].unit : '',
+              kg: firstSetLoadKg(ex, refs),
+            };
+          }),
+        };
+      }),
+    }));
   });
 
-  /** Per-lift totals across the whole block. */
-  protected readonly blockBreakdown = computed<LiftMetrics[]>(() =>
-    liftBreakdown(this.weeks().flat()),
+  /** Per-lift totals across the whole block, folded from the per-week breakdowns. */
+  protected readonly blockBreakdown = computed<LiftMetrics[]>(() => {
+    const b = this.block();
+    if (!b) return [];
+    return mergeBreakdowns(expandBlock(b).map(liftBreakdown));
+  });
+
+  protected readonly blockStats = computed(() =>
+    this.blockBreakdown().map((lm) => ({
+      label: lm.lift,
+      value: `${lm.totalSets} sets`,
+      hint: `${tons(lm.tonnage, lm.tonnageComplete)} kg`,
+    })),
   );
 
-  /** Per-lift totals for one week. */
-  protected weekBreakdown(days: GeneratedDay[]): LiftMetrics[] {
-    return liftBreakdown(days);
-  }
+  // --- manual edits; the store decides that week 0 means "the template" ---
 
-  protected tons(value: number, complete: boolean): string {
-    return complete ? Math.round(value).toLocaleString() : '—';
+  /** The block id, or null when there's nothing sane to write. */
+  private editable(value: number): string | null {
+    const b = this.block();
+    return b && Number.isFinite(value) ? b.id : null;
   }
-
-  protected unit(mode: IntensityMode): string {
-    switch (mode) {
-      case 'percent':
-        return '%';
-      case 'rpe':
-        return 'RPE';
-      case 'absolute':
-        return 'kg';
-      case 'topset':
-        return '% top';
-      case 'topset_e1rm':
-        return '% e1RM';
-    }
-  }
-
-  protected displayName(ex: { name: string; tempo?: string }): string {
-    return exerciseDisplayName(ex);
-  }
-
-  protected dayRefs(day: GeneratedDay): DayRefs {
-    return computeDayRefs(day);
-  }
-
-  /** Resolved bar weight (kg, rounded) for an exercise's first set, or null. */
-  protected loadKg(ex: GeneratedExercise, refs: DayRefs): number | null {
-    const first: SetPrescription | undefined = ex.sets[0];
-    if (!first) return null;
-    const kg = resolveLoadKg(first, ex, refs);
-    return kg == null ? null : Math.round(kg);
-  }
-
-  // --- manual edits (week 0 edits the template; later weeks write overrides) ---
 
   protected editIntensity(week: number, dayIndex: number, exId: string, value: number): void {
-    if (!Number.isFinite(value)) return;
-    const b = this.block();
-    if (!b) return;
-    if (week === 0) this.store.setExerciseIntensityValue(b.id, dayIndex, exId, value);
-    else this.store.setRampIntensityValue(b.id, dayIndex, exId, week, value);
+    const id = this.editable(value);
+    if (id) this.store.setWeekIntensity(id, dayIndex, exId, week, value);
   }
 
   protected editSets(week: number, dayIndex: number, exId: string, value: number): void {
-    if (!Number.isFinite(value)) return;
-    const b = this.block();
-    if (!b) return;
-    if (week === 0) this.store.setExerciseSetsCount(b.id, dayIndex, exId, value);
-    else this.store.setRampSets(b.id, dayIndex, exId, week, value);
+    const id = this.editable(value);
+    if (id) this.store.setWeekSets(id, dayIndex, exId, week, value);
   }
 
   protected editReps(week: number, dayIndex: number, exId: string, value: number): void {
-    if (!Number.isFinite(value)) return;
-    const b = this.block();
-    if (!b) return;
-    if (week === 0) this.store.setExerciseReps(b.id, dayIndex, exId, value);
-    else this.store.setRampReps(b.id, dayIndex, exId, week, value);
+    const id = this.editable(value);
+    if (id) this.store.setWeekReps(id, dayIndex, exId, week, value);
   }
 
   protected removeExercise(dayIndex: number, exId: string): void {
@@ -105,12 +134,9 @@ export class BlockView {
   }
 
   protected toDesigner(): void {
-    this.router.navigate(['/block', this.id(), 'week']);
+    this.goToStep(BlockStep.Week);
   }
   protected toExport(): void {
-    this.router.navigate(['/block', this.id(), 'export']);
-  }
-  protected goToStep(id: string, index: number): void {
-    this.router.navigate(['/block', id, BLOCK_STEP_PATHS[index]]);
+    this.goToStep(BlockStep.Export);
   }
 }

@@ -35,7 +35,7 @@ Status: **ready to scaffold.** All blocking design decisions are made.
 | Component library | internal Angular library **`@bm/ui`** | owned design system; wraps Material |
 | State | **Angular signals** + a signal-based store service | persisted to localStorage |
 | Persistence | **localStorage** (JSON), debounced autosave | + manual JSON import/export |
-| Excel export | **SheetJS (`xlsx`)** | one worksheet per block |
+| Excel export | **`exceljs`** | one worksheet per block; styled (SheetJS free can't) |
 | Routing | Angular Router | step-based flow (§5) |
 | Lint/format | ESLint + Prettier | |
 | Tests | **Vitest** via `@angular/build:unit-test` (built-in, no Karma) | metrics & ramp logic are pure → easy to test |
@@ -189,11 +189,15 @@ directly, so a future restyle/library-swap is localized here.
 
 ## 8. Export (xlsx)
 
-- `export-xlsx.ts`: `Project → workbook`, **one worksheet per block**.
-- Layout per sheet: weeks down the page; for each day, its exercises with
-  sets×reps×intensity; a per-week summary row (total sets, tonnage).
-- v1 = correct values. 🟡 Styling/merged headers/Excel formulas = later polish; don't
-  gold-plate.
+- `export-xlsx.ts` (pure): `Project → sheet rows`, **one worksheet per block**. Rows carry
+  a `kind` (`title`/`header`/`set`/`weekTotal`/…) and a per-day `band`, never styles.
+- `xlsx-writer.ts` (lazy, the only `exceljs` importer): turns those kinds into formatting —
+  brand header band, day banding, total rows, frozen/filterable header, number formats,
+  print setup. Returns a buffer; the DOM save goes through `state/download.ts`.
+- Layout per sheet: title + summary line; weeks down the page; for each day, its exercises
+  with sets×reps×intensity; a per-week total row, then a block total.
+- Partial tonnage (sets with no derivable kg) prints as `12,345+` with a footnote.
+- 🟡 Live Excel formulas = later; the export ships values.
 
 ---
 
@@ -253,9 +257,9 @@ directly, so a future restyle/library-swap is localized here.
   set/tonnage line. **Inline intensity editing writes overrides** (same `ramp[]` path).
 
 **M5 — Export ✅ DONE**
-- `domain/export-xlsx.ts` — `projectToWorkbook` (one sheet per block, header + per-week
-  totals, sanitized/deduped sheet names) + `downloadProjectXlsx`. SheetJS lazy-loads only
-  on the export route. `features/export-view` screen. 4 unit tests.
+- `domain/export-xlsx.ts` (pure rows) + `domain/xlsx-writer.ts` (styling, `projectToXlsxFile`):
+  one sheet per block, header + per-week/block totals, sanitized/deduped sheet names.
+  `exceljs` lazy-loads only on the export route. `features/export-view` screen. 13 unit tests.
 
 **M6 — Theming + `@bm/ui` ✅ (core done)**
 - `@bm/ui` library now ships `bm-number-stepper` + `bm-stat` (theme-aware via Material

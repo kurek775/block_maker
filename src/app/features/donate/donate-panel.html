@@ -1,0 +1,91 @@
+<!--
+  Hidden entirely when the donation API is unreachable — a payment outage must
+  never look like something is broken on the export page.
+-->
+@if (donate.config(); as cfg) {
+  <section class="bm-card mt-6 max-w-md p-5">
+    <div class="mb-1 flex items-center gap-2">
+      <mat-icon class="chip-icon">volunteer_activism</mat-icon>
+      <h2 class="text-sm font-semibold uppercase tracking-wide text-neutral-600 dark:text-neutral-300">
+        Support development
+      </h2>
+    </div>
+    <p class="mb-4 text-sm text-neutral-500 dark:text-neutral-400">
+      Block Maker is free and stays free. If it's useful to you, you can chip in — it's
+      entirely voluntary and unlocks nothing.
+    </p>
+
+    <div class="mb-3 flex flex-wrap gap-2">
+      @for (preset of cfg.presetsCzk; track preset) {
+        <button
+          type="button"
+          class="amount-chip"
+          [class.amount-chip--on]="selected() === preset"
+          [attr.aria-pressed]="selected() === preset"
+          (click)="pick(preset)"
+        >
+          {{ preset }} Kč
+        </button>
+      }
+      <button
+        type="button"
+        class="amount-chip"
+        [class.amount-chip--on]="selected() === CUSTOM"
+        [attr.aria-pressed]="selected() === CUSTOM"
+        (click)="pick(CUSTOM)"
+      >
+        Other
+      </button>
+    </div>
+
+    @if (selected() === CUSTOM) {
+      <div class="mb-3">
+        <label class="flex items-center gap-2 text-sm">
+          <input
+            type="number"
+            class="bm-input w-28 text-right"
+            [min]="cfg.minCzk"
+            [max]="cfg.maxCzk"
+            step="10"
+            [placeholder]="cfg.minCzk"
+            aria-label="custom amount in CZK"
+            (input)="setCustom($any($event.target).valueAsNumber)"
+          />
+          <span class="text-neutral-500 dark:text-neutral-400">Kč</span>
+        </label>
+        @if (customHint(); as hint) {
+          <p class="mt-1 text-xs text-orange-600 dark:text-orange-400">{{ hint }}</p>
+        }
+      </div>
+    }
+
+    <button
+      mat-flat-button
+      type="button"
+      class="w-full"
+      [disabled]="amount() === null || busy()"
+      (click)="submit()"
+    >
+      @if (busy()) {
+        <mat-spinner class="!mr-2" diameter="18" />
+      } @else {
+        <mat-icon>favorite</mat-icon>
+      }
+      {{ buttonLabel() }}
+    </button>
+
+    @if (donate.error(); as message) {
+      <p
+        class="mt-3 flex items-start gap-1.5 text-sm text-orange-700 dark:text-orange-400"
+        role="alert"
+      >
+        <mat-icon class="chip-icon !text-orange-600 dark:!text-orange-400">error_outline</mat-icon>
+        {{ message }}
+      </p>
+    }
+
+    <p class="mt-3 text-xs text-neutral-400 dark:text-neutral-500">
+      Payment is handled by Stripe. Card details never reach this server.
+    </p>
+  </section>
+}

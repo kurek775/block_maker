@@ -42,3 +42,8 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Server secrets and build output — never commit
+server/.env
+server/dist/
+server/node_modules/

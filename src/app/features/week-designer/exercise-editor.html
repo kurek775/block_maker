@@ -1,13 +1,13 @@
 <div
-  class="mb-3 rounded-2xl border border-black/10 bg-[var(--mat-sys-surface-container-low)] p-4 transition-colors dark:border-white/10"
-  [class.border-l-2]="exercise().isMain"
-  [class.!border-l-orange-500]="exercise().isMain"
+  class="bm-card mb-3 p-4 transition-colors"
+  [class]="exercise().isMain ? 'border-l-2 !border-l-orange-500' : ''"
 >
   <div class="mb-3 flex flex-wrap items-center gap-2">
     <bm-badge [tone]="exercise().isMain ? 'brand' : 'neutral'">
       {{ exercise().isMain ? 'Main' : 'Accessory' }}
     </bm-badge>
 
+    <!-- The "which family" picker differs per kind; the name picker below doesn't. -->
     @if (exercise().isMain) {
       <bm-select
         ariaLabel="lift"
@@ -15,21 +15,32 @@
         [options]="mainLifts"
         (valueChange)="setLift($any($event))"
       />
+    } @else {
       <bm-select
-        ariaLabel="variant"
-        [value]="variantSelectValue()"
-        [options]="variantOptions()"
-        (valueChange)="onPickName($event)"
+        ariaLabel="accessory category"
+        [value]="category()"
+        [options]="accessoryCategoryNames"
+        (valueChange)="setCategory($event)"
       />
-      @if (isCustomVariant()) {
-        <input
-          type="text"
-          placeholder="custom variant"
-          class="bm-input w-44 text-sm"
-          [value]="exercise().name"
-          (input)="setName($any($event.target).value)"
-        />
-      }
+    }
+
+    <bm-select
+      [ariaLabel]="exercise().isMain ? 'variant' : 'accessory exercise'"
+      [value]="nameSelectValue()"
+      [options]="nameOptions()"
+      (valueChange)="onPickName($event)"
+    />
+    @if (isCustomName()) {
+      <input
+        type="text"
+        [placeholder]="exercise().isMain ? 'custom variant' : 'custom exercise'"
+        class="bm-input w-44 text-sm"
+        [value]="exercise().name"
+        (input)="setName($any($event.target).value)"
+      />
+    }
+
+    @if (exercise().isMain) {
       @if (isTempo()) {
         <input
           type="text"
@@ -39,31 +50,6 @@
           (input)="setTempo($any($event.target).value)"
         />
       }
-    } @else {
-      <bm-select
-        ariaLabel="accessory category"
-        [value]="category()"
-        [options]="accessoryCategoryNames"
-        (valueChange)="setCategory($event)"
-      />
-      <bm-select
-        ariaLabel="accessory exercise"
-        [value]="accessorySelectValue()"
-        [options]="accessoryOptions()"
-        (valueChange)="onPickName($event)"
-      />
-      @if (isCustomAccessory()) {
-        <input
-          type="text"
-          placeholder="custom exercise"
-          class="bm-input w-44 text-sm"
-          [value]="exercise().name"
-          (input)="setName($any($event.target).value)"
-        />
-      }
-    }
-
-    @if (exercise().isMain) {
       <mat-checkbox
         class="!ml-auto"
         [checked]="!!exercise().isTopSet"
@@ -86,8 +72,20 @@
   </div>
 
   <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
-    <bm-number-stepper label="Sets" [value]="setsCount()" [min]="1" [max]="20" (valueChange)="setSets($event)" />
-    <bm-number-stepper label="Reps" [value]="reps()" [min]="1" [max]="100" (valueChange)="setReps($event)" />
+    <bm-number-stepper
+      label="Sets"
+      [value]="setsCount()"
+      [min]="setsRange.min"
+      [max]="setsRange.max"
+      (valueChange)="setSets($event)"
+    />
+    <bm-number-stepper
+      label="Reps"
+      [value]="reps()"
+      [min]="repsRange.min"
+      [max]="repsRange.max"
+      (valueChange)="setReps($event)"
+    />
 
     <bm-select
       label="Intensity"
@@ -112,7 +110,7 @@
   <div class="mt-4 rounded-xl border border-black/[0.06] bg-[var(--mat-sys-surface-container)] p-3 dark:border-white/[0.06]">
     <div class="mb-2 flex items-center justify-between gap-2">
       <span class="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-        Weekly ramp <span class="text-orange-600 dark:text-orange-400">({{ unitSuffix() }})</span>
+        Weekly ramp <span class="text-orange-600 dark:text-orange-400">({{ modeSpec().label }})</span>
       </span>
     </div>
 
@@ -135,7 +133,7 @@
             class="bm-input w-16 text-center"
             (input)="setRampStep($any($event.target).valueAsNumber)"
           />
-          <span class="font-medium text-neutral-600 dark:text-neutral-300">{{ unitSuffix() }} / wk</span>
+          <span class="font-medium text-neutral-600 dark:text-neutral-300">{{ modeSpec().label }} / wk</span>
         </span>
         <button mat-flat-button type="button" (click)="autoRamp()">Apply</button>
 
@@ -147,10 +145,11 @@
             Wk{{ weeks() }}
             <span
               class="font-semibold tabular-nums"
-              [class.text-orange-600]="p.clamped"
-              [class.dark:text-orange-400]="p.clamped"
-              [class.text-neutral-700]="!p.clamped"
-              [class.dark:text-neutral-200]="!p.clamped"
+              [class]="
+                p.clamped
+                  ? 'text-orange-600 dark:text-orange-400'
+                  : 'text-neutral-700 dark:text-neutral-200'
+              "
             >
               {{ p.last }}
             </span>
@@ -161,7 +160,7 @@
         }
       </div>
 
-      @if (capHint(); as hint) {
+      @if (modeSpec().capHint; as hint) {
         <p class="mb-2.5 flex items-center gap-1 text-[0.7rem] text-neutral-400 dark:text-neutral-500">
           <mat-icon class="chip-icon !text-neutral-400 dark:!text-neutral-500">info</mat-icon>
           {{ hint }}
@@ -174,10 +173,11 @@
         <label class="flex flex-col items-center gap-1">
           <span
             class="text-[0.65rem] font-medium"
-            [class.text-orange-600]="cell.isTemplate"
-            [class.dark:text-orange-400]="cell.isTemplate"
-            [class.text-neutral-500]="!cell.isTemplate"
-            [class.dark:text-neutral-400]="!cell.isTemplate"
+            [class]="
+              cell.isTemplate
+                ? 'text-orange-600 dark:text-orange-400'
+                : 'text-neutral-500 dark:text-neutral-400'
+            "
           >
             Wk{{ cell.week + 1 }}{{ cell.isTemplate ? ' · base' : '' }}
           </span>
@@ -185,18 +185,14 @@
             type="number"
             step="0.5"
             min="0"
-            [attr.max]="rampMax()"
+            [attr.max]="modeSpec().max"
             [value]="cell.value"
             class="bm-input w-16 text-center"
             [class.!border-orange-500]="cell.isTemplate"
             (change)="setWeekValue(cell.week, $any($event.target).valueAsNumber)"
           />
           @if (cell.kg !== null) {
-            <span
-              class="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[0.65rem] font-medium tabular-nums text-emerald-700 dark:text-emerald-400"
-            >
-              ≈{{ cell.kg }}kg
-            </span>
+            <span class="load-chip text-[0.65rem]">≈{{ cell.kg }}kg</span>
           }
         </label>
       }

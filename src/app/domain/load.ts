@@ -82,3 +82,39 @@ export function resolveLoadKg(
   }
   return barLoadKg(set, ex.oneRepMax);
 }
+
+/** Bar weight (kg, rounded) for an exercise's first set — what the UI shows. */
+export function firstSetLoadKg(ex: GeneratedExercise, refs: DayRefs): number | null {
+  const first = ex.sets[0];
+  if (!first) return null;
+  const kg = resolveLoadKg(first, ex, refs);
+  return kg == null ? null : Math.round(kg);
+}
+
+/** Sets and tonnage for one exercise. Shaped to roll straight up into metrics. */
+export interface ExerciseTonnage {
+  totalSets: number;
+  tonnage: number;
+  tonnageComplete: boolean; // false if ANY set had no derivable load
+  hasLoad: boolean; // true if AT LEAST ONE set had a derivable load
+}
+
+/**
+ * Tonnage for a single exercise. The one place the "reps × kg, and a set with no
+ * derivable load makes the total incomplete" rule lives.
+ */
+export function exerciseTonnage(ex: GeneratedExercise, refs: DayRefs): ExerciseTonnage {
+  let tonnage = 0;
+  let tonnageComplete = true;
+  let hasLoad = false;
+  for (const set of ex.sets) {
+    const load = resolveLoadKg(set, ex, refs);
+    if (load == null) {
+      tonnageComplete = false;
+    } else {
+      tonnage += set.reps * load;
+      hasLoad = true;
+    }
+  }
+  return { totalSets: ex.sets.length, tonnage, tonnageComplete, hasLoad };
+}

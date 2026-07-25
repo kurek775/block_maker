@@ -89,22 +89,97 @@ export function exerciseDisplayName(ex: { name: string; tempo?: string }): strin
   return ex.tempo ? `${ex.name} (${ex.tempo})` : ex.name;
 }
 
+/** Round to one decimal place — the precision every intensity value is kept at. */
+export function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+/**
+ * The intensity mode an exercise is prescribed in. All of an exercise's sets
+ * share one mode, so the first set decides it; `percent` is the fallback for an
+ * exercise with no sets.
+ */
+export function exerciseMode(ex: Pick<Exercise, 'sets'>): IntensityMode {
+  return ex.sets[0]?.intensity.mode ?? 'percent';
+}
+
+/** Everything that varies from one intensity mode to the next, in one place. */
+export interface IntensityModeSpec {
+  /** Long form, for pickers and section headers, e.g. "% of top set". */
+  label: string;
+  /** Short form shown inline next to a value, e.g. "% top". */
+  unit: string;
+  /** Ceiling for auto-fill and manual edits; null = uncapped (kg). */
+  max: number | null;
+  /** A sensible per-week increment for the ramp auto-fill. */
+  defaultStep: number;
+  /** The "capped at …" hint; null for uncapped modes. */
+  capHint: string | null;
+  /** True when a kg equivalent adds information (i.e. the value isn't already kg). */
+  derivesKg: boolean;
+  /** Human-readable rendering of a value, e.g. "80%", "@8", "140 kg". */
+  format: (value: number) => string;
+}
+
+/**
+ * Single source of truth for per-mode behaviour. Adding a mode means adding one
+ * entry here — nothing downstream switches on `IntensityMode`.
+ */
+export const INTENSITY_MODES: Record<IntensityMode, IntensityModeSpec> = {
+  percent: {
+    label: '%1RM',
+    unit: '%',
+    max: 100,
+    defaultStep: 2.5,
+    capHint: 'Capped at 100%',
+    derivesKg: true,
+    format: (v) => `${v}%`,
+  },
+  rpe: {
+    label: 'RPE',
+    unit: 'RPE',
+    max: 10,
+    defaultStep: 0.5,
+    capHint: 'Capped at RPE 10',
+    derivesKg: true,
+    format: (v) => `@${v}`,
+  },
+  absolute: {
+    label: 'kg',
+    unit: 'kg',
+    max: null,
+    defaultStep: 2.5,
+    capHint: null,
+    derivesKg: false,
+    format: (v) => `${v} kg`,
+  },
+  topset: {
+    label: '% of top set',
+    unit: '% top',
+    max: 100,
+    defaultStep: 2.5,
+    capHint: 'Capped at 100% of top set',
+    derivesKg: true,
+    format: (v) => `${v}% top`,
+  },
+  topset_e1rm: {
+    label: '% of e1RM',
+    unit: '% e1RM',
+    max: 100,
+    defaultStep: 2.5,
+    capHint: 'Capped at 100% of e1RM',
+    derivesKg: true,
+    format: (v) => `${v}% e1RM`,
+  },
+};
+
 /**
  * The largest sensible value for an intensity mode — the ceiling for auto-fill
  * and manual edits. RPE tops out at 10; every percentage-based mode at 100%.
  * `absolute` (kg) has no inherent ceiling, so it returns `null` (uncapped).
  */
 export function intensityMax(mode: IntensityMode): number | null {
-  switch (mode) {
-    case 'rpe':
-      return 10;
-    case 'percent':
-    case 'topset':
-    case 'topset_e1rm':
-      return 100;
-    case 'absolute':
-      return null;
-  }
+  return INTENSITY_MODES[mode].max;
 }
 
 /** Clamp an intensity value into the valid range for its mode: [0, max]. */
@@ -116,16 +191,5 @@ export function clampIntensityValue(mode: IntensityMode, value: number): number 
 
 /** Human-readable rendering of an intensity value, e.g. "80%", "@8", "140 kg". */
 export function formatIntensity(intensity: Intensity): string {
-  switch (intensity.mode) {
-    case 'percent':
-      return `${intensity.value}%`;
-    case 'rpe':
-      return `@${intensity.value}`;
-    case 'absolute':
-      return `${intensity.value} kg`;
-    case 'topset':
-      return `${intensity.value}% top`;
-    case 'topset_e1rm':
-      return `${intensity.value}% e1RM`;
-  }
+  return INTENSITY_MODES[intensity.mode].format(intensity.value);
 }

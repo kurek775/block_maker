@@ -6,7 +6,7 @@
 
 import { Block } from './models';
 import { GeneratedDay, expandBlock } from './ramp';
-import { computeDayRefs, resolveLoadKg } from './load';
+import { computeDayRefs, exerciseTonnage } from './load';
 
 export interface WeekMetrics {
   totalSets: number;
@@ -14,18 +14,12 @@ export interface WeekMetrics {
   tonnageComplete: boolean; // false if any set had no derivable kg load
 }
 
-export interface BlockMetrics {
+export interface BlockMetrics extends WeekMetrics {
   perWeek: WeekMetrics[];
-  totalSets: number;
-  tonnage: number;
-  tonnageComplete: boolean;
 }
 
-export interface LiftMetrics {
+export interface LiftMetrics extends WeekMetrics {
   lift: string; // 'Squat' | 'Bench' | 'Deadlift' | 'Accessories'
-  totalSets: number;
-  tonnage: number;
-  tonnageComplete: boolean;
 }
 
 const LIFT_ORDER = ['Squat', 'Bench', 'Deadlift', 'Accessories'];
@@ -38,44 +32,73 @@ export function liftBreakdown(days: GeneratedDay[]): LiftMetrics[] {
     for (const ex of day.exercises) {
       const key = ex.lift ?? 'Accessories';
       const m = byLift.get(key) ?? { lift: key, totalSets: 0, tonnage: 0, tonnageComplete: true };
-      m.totalSets += ex.sets.length;
-      for (const set of ex.sets) {
-        const load = resolveLoadKg(set, ex, refs);
-        if (load == null) m.tonnageComplete = false;
-        else m.tonnage += set.reps * load;
-      }
+      const t = exerciseTonnage(ex, refs);
+      m.totalSets += t.totalSets;
+      m.tonnage += t.tonnage;
+      if (!t.tonnageComplete) m.tonnageComplete = false;
       byLift.set(key, m);
     }
   }
-  return [...byLift.values()].sort(
-    (a, b) => LIFT_ORDER.indexOf(a.lift) - LIFT_ORDER.indexOf(b.lift),
-  );
+  return sortByLift([...byLift.values()]);
 }
 
-export function weekMetrics(days: GeneratedDay[]): WeekMetrics {
-  let totalSets = 0;
-  let tonnage = 0;
-  let tonnageComplete = true;
-  for (const day of days) {
-    const refs = computeDayRefs(day);
-    for (const ex of day.exercises) {
-      totalSets += ex.sets.length;
-      for (const set of ex.sets) {
-        const load = resolveLoadKg(set, ex, refs);
-        if (load == null) tonnageComplete = false;
-        else tonnage += set.reps * load;
+function sortByLift(parts: LiftMetrics[]): LiftMetrics[] {
+  return parts.sort((a, b) => LIFT_ORDER.indexOf(a.lift) - LIFT_ORDER.indexOf(b.lift));
+}
+
+/**
+ * Merge per-week breakdowns into one per-lift total. Lets a caller that already
+ * has each week's breakdown get the block total without re-walking every day.
+ */
+export function mergeBreakdowns(breakdowns: readonly LiftMetrics[][]): LiftMetrics[] {
+  const byLift = new Map<string, LiftMetrics>();
+  for (const parts of breakdowns) {
+    for (const p of parts) {
+      const m = byLift.get(p.lift);
+      if (!m) {
+        byLift.set(p.lift, { ...p });
+      } else {
+        m.totalSets += p.totalSets;
+        m.tonnage += p.tonnage;
+        if (!p.tonnageComplete) m.tonnageComplete = false;
       }
     }
   }
-  return { totalSets, tonnage, tonnageComplete };
+  return sortByLift([...byLift.values()]);
+}
+
+/** Roll a set of part-totals (per lift, or per week) up into one total. */
+export function totalOf(parts: readonly WeekMetrics[]): WeekMetrics {
+  return {
+    totalSets: parts.reduce((a, p) => a + p.totalSets, 0),
+    tonnage: parts.reduce((a, p) => a + p.tonnage, 0),
+    tonnageComplete: parts.every((p) => p.tonnageComplete),
+  };
+}
+
+export function weekMetrics(days: GeneratedDay[]): WeekMetrics {
+  return totalOf(liftBreakdown(days));
 }
 
 export function blockMetrics(block: Block): BlockMetrics {
   const perWeek = expandBlock(block).map(weekMetrics);
-  return {
-    perWeek,
-    totalSets: perWeek.reduce((a, w) => a + w.totalSets, 0),
-    tonnage: perWeek.reduce((a, w) => a + w.tonnage, 0),
-    tonnageComplete: perWeek.every((w) => w.tonnageComplete),
-  };
+  return { perWeek, ...totalOf(perWeek) };
+}
+
+/**
+ * Total prescribed sets in a block, counted straight off the template — no
+ * week materialization, no load resolution. For at-a-glance counts (block cards)
+ * where the tonnage side of {@link blockMetrics} would be thrown away.
+ */
+export function blockTotalSets(block: Block): number {
+  let total = 0;
+  for (const day of block.templateWeek) {
+    for (const ex of day.exercises) {
+      if (ex.sets.length === 0) continue; // an empty prescription stays empty
+      for (let w = 0; w < block.weeks; w++) {
+        total += ex.ramp[w]?.sets ?? ex.sets.length;
+      }
+    }
+  }
+  return total;
 }

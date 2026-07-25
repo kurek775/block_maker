@@ -1,8 +1,15 @@
-import { Injectable, effect, signal } from '@angular/core';
+import { Injectable, computed, effect, signal } from '@angular/core';
 
 export type ThemePref = 'light' | 'dark' | 'system';
 
 const STORAGE_KEY = 'bm.theme';
+
+/** Null where `matchMedia` is unavailable (tests / SSR). */
+function darkQuery(): MediaQueryList | null {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-color-scheme: dark)')
+    : null;
+}
 
 /**
  * Single source of truth for light/dark. Toggling adds/removes `.dark` on
@@ -13,13 +20,18 @@ const STORAGE_KEY = 'bm.theme';
 export class ThemeService {
   readonly pref = signal<ThemePref>(this.read());
 
+  /** The live OS preference, kept current by the media-query listener. */
+  private readonly systemDark = signal(darkQuery()?.matches ?? false);
+
+  readonly isDark = computed(() =>
+    this.pref() === 'system' ? this.systemDark() : this.pref() === 'dark',
+  );
+
   constructor() {
-    effect(() => this.apply(this.pref()));
+    effect(() => document.documentElement.classList.toggle('dark', this.isDark()));
 
     // Follow OS changes while in `system` mode.
-    this.darkQuery()?.addEventListener('change', () => {
-      if (this.pref() === 'system') this.apply('system');
-    });
+    darkQuery()?.addEventListener('change', (e) => this.systemDark.set(e.matches));
   }
 
   set(pref: ThemePref): void {
@@ -29,27 +41,6 @@ export class ThemeService {
 
   toggle(): void {
     this.set(this.isDark() ? 'light' : 'dark');
-  }
-
-  isDark(): boolean {
-    const p = this.pref();
-    return p === 'system' ? this.systemPrefersDark() : p === 'dark';
-  }
-
-  private apply(pref: ThemePref): void {
-    const dark = pref === 'system' ? this.systemPrefersDark() : pref === 'dark';
-    document.documentElement.classList.toggle('dark', dark);
-  }
-
-  private systemPrefersDark(): boolean {
-    return this.darkQuery()?.matches ?? false;
-  }
-
-  /** Null where `matchMedia` is unavailable (tests / SSR). */
-  private darkQuery(): MediaQueryList | null {
-    return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(prefers-color-scheme: dark)')
-      : null;
   }
 
   private read(): ThemePref {

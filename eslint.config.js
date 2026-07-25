@@ -17,6 +17,8 @@ module.exports = tseslint.config(
     ],
     processor: angular.processInlineTemplates,
     rules: {
+      // Allow the standard "omit these keys" idiom: `const { a, ...rest } = obj`.
+      '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
       '@angular-eslint/directive-selector': [
         'error',
         { type: 'attribute', prefix: ['app', 'bm'], style: 'camelCase' },

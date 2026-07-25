@@ -178,11 +178,13 @@ kg load per set — which you already have directly in `absolute` mode, or via a
 
 ## 7. Export
 
-🟢 **`.xlsx`, one block per sheet.** Library: SheetJS (`xlsx`) or `exceljs`.
+🟢 **`.xlsx`, one block per sheet.** Library: **`exceljs`** (chosen over SheetJS, whose
+community build cannot write cell styles).
 - One worksheet per block; weeks down the page, days/exercises laid out readably.
 - Computed columns: per-week set count, tonnage, INOL, Stress Index.
-- 🟡 Styling / merged headers / live Excel formulas = the annoying 20%. Don't gold-plate
-  v1 — values first, polish later.
+- 🟢 Styled: brand header band, per-day row banding, week/block total rows, frozen +
+  filterable header, number formats, fit-to-width print setup.
+- 🟡 Live Excel formulas are still out of scope — the export ships values.
 - 🟡 The export also doubles as the lifter's "save file" / backup (see §8).
 
 ---

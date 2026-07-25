@@ -8,19 +8,20 @@ import { Badge, NumberStepper, Select, SelectOption } from 'ui';
 import { ProjectStore } from '../../state/project.store';
 import {
   Exercise,
+  INTENSITY_MODES,
   IntensityMode,
   MainLift,
-  clampIntensityValue,
-  intensityMax,
+  exerciseMode,
   isTempoVariant,
 } from '../../domain/models';
+import { REPS, SETS } from '../../domain/limits';
 import {
   ACCESSORY_CATEGORIES,
   LIFT_VARIANTS,
   MAIN_LIFTS,
   accessoryCategory,
 } from '../../domain/catalog';
-import { resolveSets } from '../../domain/ramp';
+import { linearRampValues, resolveIntensity } from '../../domain/ramp';
 import { barLoadKg } from '../../domain/load';
 
 interface WeekCell {
@@ -30,10 +31,9 @@ interface WeekCell {
   isTemplate: boolean;
 }
 
-/** Round to one decimal place (matches the store's ramp rounding). */
-function round1(n: number): number {
-  return Math.round(n * 10) / 10;
-}
+/** The base modes every exercise can use; top-set-relative ones are added below. */
+const BASE_MODES: IntensityMode[] = ['percent', 'rpe', 'absolute'];
+const RELATIVE_MODES: IntensityMode[] = ['topset', 'topset_e1rm'];
 
 @Component({
   selector: 'app-exercise-editor',
@@ -56,109 +56,87 @@ export class ExerciseEditor {
   readonly exercise = input.required<Exercise>();
 
   protected readonly store = inject(ProjectStore);
-  protected readonly modes: IntensityMode[] = ['percent', 'rpe', 'absolute'];
   protected readonly mainLifts = MAIN_LIFTS;
+  protected readonly accessoryCategoryNames = ACCESSORY_CATEGORIES.map((c) => c.name);
+  protected readonly setsRange = SETS;
+  protected readonly repsRange = REPS;
 
   /** Sentinel select value that switches an exercise into free-text mode. */
   protected readonly CUSTOM = '__custom__';
 
   protected readonly lift = computed<MainLift>(() => this.exercise().lift ?? 'Squat');
-  protected readonly variants = computed(() => LIFT_VARIANTS[this.lift()]);
-  protected readonly isTempo = computed(() => isTempoVariant(this.exercise().name));
-
-  protected readonly isCustomVariant = computed(() => !this.variants().includes(this.exercise().name));
-  protected readonly variantOptions = computed<SelectOption[]>(() => [
-    ...this.variants().map((v) => ({ value: v, label: v })),
-    { value: this.CUSTOM, label: 'Custom…' },
-  ]);
-  protected readonly variantSelectValue = computed(() =>
-    this.isCustomVariant() ? this.CUSTOM : this.exercise().name,
-  );
-
-  protected readonly accessoryCategoryNames = ACCESSORY_CATEGORIES.map((c) => c.name);
   protected readonly category = computed(
     () => this.exercise().category ?? ACCESSORY_CATEGORIES[0].name,
   );
-  protected readonly categoryExercises = computed(() => accessoryCategory(this.category()).exercises);
-  protected readonly isCustomAccessory = computed(
-    () => !this.categoryExercises().includes(this.exercise().name),
+  protected readonly isTempo = computed(() => isTempoVariant(this.exercise().name));
+
+  /**
+   * The catalog names on offer — main-lift variants or the accessory category's
+   * exercises. One picker serves both, so custom-name handling exists once.
+   */
+  protected readonly nameChoices = computed(() =>
+    this.exercise().isMain
+      ? LIFT_VARIANTS[this.lift()]
+      : accessoryCategory(this.category()).exercises,
   );
-  protected readonly accessoryOptions = computed<SelectOption[]>(() => [
-    ...this.categoryExercises().map((e) => ({ value: e, label: e })),
+  protected readonly isCustomName = computed(
+    () => !this.nameChoices().includes(this.exercise().name),
+  );
+  protected readonly nameOptions = computed<SelectOption[]>(() => [
+    ...this.nameChoices().map((n) => ({ value: n, label: n })),
     { value: this.CUSTOM, label: 'Custom…' },
   ]);
-  protected readonly accessorySelectValue = computed(() =>
-    this.isCustomAccessory() ? this.CUSTOM : this.exercise().name,
+  protected readonly nameSelectValue = computed(() =>
+    this.isCustomName() ? this.CUSTOM : this.exercise().name,
   );
 
   protected readonly setsCount = computed(() => this.exercise().sets.length);
   protected readonly reps = computed(() => this.exercise().sets[0]?.reps ?? 0);
-  protected readonly mode = computed(() => this.exercise().sets[0]?.intensity.mode ?? 'percent');
+  protected readonly mode = computed(() => exerciseMode(this.exercise()));
+  protected readonly modeSpec = computed(() => INTENSITY_MODES[this.mode()]);
 
   /** Top-set-relative modes are offered to main lifts that aren't the top set. */
   protected readonly modeOptions = computed<SelectOption[]>(() => {
-    const opts: SelectOption[] = this.modes.map((m) => ({ value: m, label: this.modeLabel(m) }));
     const ex = this.exercise();
-    if (ex.isMain && !ex.isTopSet) {
-      opts.push({ value: 'topset', label: '% of top set' });
-      opts.push({ value: 'topset_e1rm', label: '% of e1RM' });
-    }
-    return opts;
+    const modes = ex.isMain && !ex.isTopSet ? [...BASE_MODES, ...RELATIVE_MODES] : BASE_MODES;
+    return modes.map((m) => ({ value: m, label: INTENSITY_MODES[m].label }));
   });
 
   /** Per-week increment for the auto-fill. Resets to a sensible per-mode
    *  default whenever the mode changes, but stays user-editable in between. */
-  protected readonly rampStep = linkedSignal<number>(() => this.defaultStep(this.mode()));
-
-  /** Upper bound for the current mode (null = uncapped, e.g. kg). */
-  protected readonly rampMax = computed(() => intensityMax(this.mode()));
-
-  /** A short "capped at …" note shown only for bounded modes. */
-  protected readonly capHint = computed<string | null>(() => {
-    switch (this.mode()) {
-      case 'rpe':
-        return 'Capped at RPE 10';
-      case 'percent':
-        return 'Capped at 100%';
-      case 'topset':
-        return 'Capped at 100% of top set';
-      case 'topset_e1rm':
-        return 'Capped at 100% of e1RM';
-      case 'absolute':
-        return null;
-    }
-  });
+  protected readonly rampStep = linkedSignal<number>(() => this.modeSpec().defaultStep);
 
   /** Live "Wk1 → WkN" preview of what Auto-fill will produce (post-cap). */
   protected readonly rampPreview = computed<{ first: number; last: number; clamped: boolean } | null>(
     () => {
       const weeks = this.weeks();
       if (weeks < 2) return null;
-      const mode = this.mode();
       const first = this.exercise().sets[0]?.intensity.value ?? 0;
-      const raw = round1(first + this.rampStep() * (weeks - 1));
-      const last = clampIntensityValue(mode, raw);
-      return { first, last, clamped: last !== raw };
+      // Same helper the store writes with, so preview and result can't diverge.
+      const last = linearRampValues(first, this.rampStep(), weeks, this.mode())[weeks - 1];
+      return { first, last: last.value, clamped: last.capped };
     },
   );
 
   /** Resolved intensity value for each week (week 0 = template/base). */
   protected readonly weekCells = computed<WeekCell[]>(() => {
     const ex = this.exercise();
-    const cells: WeekCell[] = [];
-    for (let w = 0; w < this.weeks(); w++) {
-      const set = resolveSets(ex, w)[0];
-      // Show kg only when it adds information — i.e. not for `absolute`
-      // (where the value already IS kg). Needs a 1RM for % / RPE modes.
-      const raw = set && set.intensity.mode !== 'absolute' ? barLoadKg(set, ex.oneRepMax) : null;
-      cells.push({
+    const reps = this.reps();
+    return Array.from({ length: this.weeks() }, (_, w) => {
+      const intensity = resolveIntensity(ex, w);
+      // Show kg only when it adds information — i.e. not for `absolute` (where
+      // the value already IS kg). Needs a 1RM for the % / RPE modes.
+      const raw =
+        intensity && INTENSITY_MODES[intensity.mode].derivesKg
+          ? barLoadKg({ reps, intensity }, ex.oneRepMax)
+          : null;
+      return {
         week: w,
-        value: set?.intensity.value ?? 0,
+        value: intensity?.value ?? 0,
         kg: raw == null ? null : Math.round(raw),
         isTemplate: w === 0,
-      });
-    }
-    return cells;
+      };
+    });
   });
 
   protected setName(name: string): void {
@@ -199,11 +177,7 @@ export class ExerciseEditor {
   }
   protected setWeekValue(week: number, value: number): void {
     if (!Number.isFinite(value)) return;
-    if (week === 0) {
-      this.store.setExerciseIntensityValue(this.blockId(), this.dayIndex(), this.exercise().id, value);
-    } else {
-      this.store.setRampIntensityValue(this.blockId(), this.dayIndex(), this.exercise().id, week, value);
-    }
+    this.store.setWeekIntensity(this.blockId(), this.dayIndex(), this.exercise().id, week, value);
   }
   protected setRampStep(value: number): void {
     this.rampStep.set(Number.isFinite(value) ? value : 0);
@@ -211,41 +185,7 @@ export class ExerciseEditor {
   protected autoRamp(): void {
     this.store.applyLinearRamp(this.blockId(), this.dayIndex(), this.exercise().id, this.rampStep() || 0);
   }
-
-  /** A sensible default weekly increment for each intensity mode. */
-  private defaultStep(mode: IntensityMode): number {
-    return mode === 'rpe' ? 0.5 : 2.5;
-  }
   protected remove(): void {
     this.store.removeExercise(this.blockId(), this.dayIndex(), this.exercise().id);
-  }
-
-  protected modeLabel(m: IntensityMode): string {
-    switch (m) {
-      case 'percent':
-        return '%1RM';
-      case 'rpe':
-        return 'RPE';
-      case 'absolute':
-        return 'kg';
-      case 'topset':
-        return '% of top set';
-      case 'topset_e1rm':
-        return '% of e1RM';
-    }
-  }
-  protected unitSuffix(): string {
-    switch (this.mode()) {
-      case 'percent':
-        return '%1RM';
-      case 'rpe':
-        return 'RPE';
-      case 'absolute':
-        return 'kg';
-      case 'topset':
-        return '% top';
-      case 'topset_e1rm':
-        return '% e1RM';
-    }
   }
 }
